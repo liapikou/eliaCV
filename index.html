@@ -859,64 +859,74 @@ function onScroll() {
 addEventListener("scroll", onScroll, { passive: true }); onScroll();
 
 
-/* ---------- hero: live frequency response (measurement grid + music) ---------- */
+/* ---------- hero: sonified ushiro ukemi (figure + live audio scope) ---------- */
 (() => {
   const c = $("frViz"); if (!c) return; const ctx = c.getContext("2d");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let W = 0, H = 0, run = true;
   const size = () => { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1; W = r.width; H = r.height; c.width = W * d; c.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
   size(); addEventListener("resize", size);
-  const L = 34, R = 16, T = 34, B = 26, f0 = Math.log10(20), f1 = Math.log10(20000), dbTop = 12, dbBot = -30;
-  const X = lf => L + (lf - f0) / (f1 - f0) * (W - L - R);
-  const Y = db => T + (dbTop - db) / (dbTop - dbBot) * (H - T - B);
-  const g = (x, m, s) => Math.exp(-((x - m) ** 2) / (2 * s * s));
-  const target = lf => 3.5 * g(lf, 1.75, .28) - 1.2 * g(lf, 3.45, .18) - 14 * Math.max(0, lf - 4.05) ** 1.6 * 4 - 10 * Math.max(0, 1.5 - lf) ** 2;
-  const fmt = f => f >= 1000 ? f / 1000 + "k" : "" + f;
-  const draw = (t) => {
-    const cs = getComputedStyle(document.documentElement);
-    const ink3 = cs.getPropertyValue("--ink-3").trim(), rule = cs.getPropertyValue("--rule").trim(), shu = cs.getPropertyValue("--shu").trim(), ink = cs.getPropertyValue("--ink").trim();
-    ctx.clearRect(0, 0, W, H);
-    const font = cs.getPropertyValue("--sans").trim() || "sans-serif";
-    ctx.font = `500 10px ${font}`; ctx.textBaseline = "middle"; if ("letterSpacing" in ctx) ctx.letterSpacing = ".5px";
-    // grid
-    ctx.lineWidth = 1;
-    [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].forEach(f => {
-      const x = Math.round(X(Math.log10(f))) + .5; ctx.strokeStyle = rule; ctx.globalAlpha = [100, 1000, 10000].includes(f) ? 1 : .55;
-      ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, H - B); ctx.stroke();
-      if ([20, 100, 1000, 10000].includes(f)) { ctx.globalAlpha = 1; ctx.fillStyle = ink3; ctx.textAlign = f === 20 ? "left" : "center"; ctx.fillText(fmt(f), f === 20 ? x - 1 : x, H - B + 14); }
-      if (f === 20000) { ctx.globalAlpha = 1; ctx.fillStyle = ink3; ctx.textAlign = "right"; ctx.fillText("Hz", x + 1, H - B + 14); }
-    });
-    for (let db = 10; db >= -30; db -= 10) { if (db === 10) continue;
-      const y = Math.round(Y(db)) + .5; ctx.globalAlpha = db === 0 ? 1 : .55; ctx.strokeStyle = rule;
-      ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
-      ctx.globalAlpha = 1; ctx.fillStyle = ink3; ctx.textAlign = "right"; ctx.fillText((db > 0 ? "+" : "") + db, L - 8, y);
-    }
-    // caption, same style as the site's .cap lines
-    ctx.font = `500 11px ${font}`; if ("letterSpacing" in ctx) ctx.letterSpacing = "1.8px";
-    ctx.fillStyle = ink3; ctx.fillRect(L, 10, 22, 1); ctx.textAlign = "left"; ctx.fillText("FREQUENCY RESPONSE", L + 34, 10.5);
-    // tolerance limits (dashed)
-    ctx.setLineDash([3, 4]); ctx.strokeStyle = ink3; ctx.globalAlpha = .55;
-    [3.5, -3.5].forEach(o => { ctx.beginPath(); for (let i = 0; i <= 160; i++) { const lf = f0 + (f1 - f0) * i / 160, x = X(lf), y = Y(target(lf) + o); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); });
-    ctx.setLineDash([]); ctx.globalAlpha = 1;
-    // live trace: target + music
-    const beat = (t * 122 / 60) % 1, env = .3 + .7 * Math.exp(-beat * 5);
-    ctx.strokeStyle = shu; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.beginPath();
-    for (let i = 0; i <= 220; i++) {
-      const lf = f0 + (f1 - f0) * i / 220;
-      const kick = 4.5 * env * g(lf, 1.8, .22);
-      const mus = 1.6 * Math.sin(lf * 7.1 + t * 1.9) * Math.sin(lf * 2.3 - t * .7) + .9 * Math.sin(lf * 17 + t * 3.1) * (.5 + .5 * Math.sin(t * .9 + lf));
-      const v = target(lf) + kick + mus * (.55 + .45 * env) * g(lf, 3, 1.1) - 1.2;
-      const x = X(lf), y = Y(v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-    }
-    ctx.stroke();
-    // status
-    ctx.textAlign = "right"; ctx.fillStyle = shu; ctx.globalAlpha = .6 + .4 * env;
-    ctx.beginPath(); ctx.arc(W - R - 50, 10.5, 3, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
-    ctx.fillStyle = shu; ctx.fillText("PASS", W - R, 10.5);
+  // keyframes, side view, ground y = 0, units ≈ body height 1.8
+  const J = ["foot", "knee", "hip", "neck", "head", "elbow", "hand"];
+  const K = [
+    { t: 0,   foot: [.15, 0], knee: [.15, .48], hip: [.12, .95], neck: [.1, 1.5],  head: [.12, 1.72], elbow: [.34, 1.22], hand: [.6, 1.24] },
+    { t: .26, foot: [.15, 0], knee: [.15, .48], hip: [.12, .95], neck: [.1, 1.5],  head: [.12, 1.72], elbow: [.34, 1.22], hand: [.6, 1.24] },
+    { t: .42, foot: [.2, 0],  knee: [.48, .42], hip: [0, .38],   neck: [.2, .9],   head: [.36, 1.04], elbow: [.46, .74],  hand: [.74, .78] },
+    { t: .54, foot: [.46, .1], knee: [.32, .46], hip: [-.16, .1], neck: [-.36, .58], head: [-.18, .72], elbow: [-.05, .6], hand: [.2, .72] },
+    { t: .62, foot: [.32, .86], knee: [.06, .56], hip: [-.2, .08], neck: [-.82, .12], head: [-.84, .36], elbow: [-.56, .03], hand: [-.3, 0] },
+    { t: .86, foot: [.36, .74], knee: [.08, .5],  hip: [-.2, .08], neck: [-.82, .12], head: [-.84, .36], elbow: [-.56, .03], hand: [-.3, 0] },
+  ];
+  const SLAP = .6, BACK = .63, LOOP = 3.4;
+  const ease = x => x < .5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2;
+  const pose = ph => {
+    let i = 0; while (i < K.length - 2 && ph > K[i + 1].t) i++;
+    const A = K[i], B = K[i + 1], u = ease(Math.min(1, Math.max(0, (ph - A.t) / (B.t - A.t))));
+    const o = {}; J.forEach(j => o[j] = [A[j][0] + (B[j][0] - A[j][0]) * u, A[j][1] + (B[j][1] - A[j][1]) * u]); return o;
   };
-  if (reduce) { draw(0); return; }
+  const hist = []; let lastHip = null;
+  const draw = (sec) => {
+    const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+    const ink = v("--ink"), ink3 = v("--ink-3"), rule = v("--rule"), shu = v("--shu"), font = v("--sans") || "sans-serif";
+    const ph = (sec / LOOP) % 1;
+    ctx.clearRect(0, 0, W, H);
+    // caption
+    ctx.font = `500 11px ${font}`; ctx.textBaseline = "middle"; if ("letterSpacing" in ctx) ctx.letterSpacing = "1.8px";
+    ctx.fillStyle = ink3; ctx.fillRect(0, 10, 22, 1); ctx.textAlign = "left"; ctx.fillText("SONIFIED UKEMI", 34, 10.5);
+    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+    ctx.textAlign = "right"; ctx.font = `13px ${v("--mincho") || "serif"}`; ctx.fillText("後ろ受身", W, 10.5);
+    // geometry
+    const scopeH = Math.max(30, H * .17), gy = H - scopeH - 34, top = 30, sc = (gy - top) / 1.8, cx = W * .62;
+    const P = q => [cx + q[0] * sc, gy - q[1] * sc];
+    // mat
+    ctx.strokeStyle = rule; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, gy + .5); ctx.lineTo(W, gy + .5); ctx.stroke();
+    // fade figure out/in at loop end
+    const alpha = ph > .9 ? Math.max(0, 1 - (ph - .9) / .07) : ph < .05 ? ph / .05 : 1;
+    const f = pose(Math.min(ph, .86)), pt = {}; J.forEach(j => pt[j] = P(f[j]));
+    ctx.globalAlpha = alpha; ctx.strokeStyle = ink; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.lineWidth = Math.max(2.5, sc * .07);
+    const seg = (...js) => { ctx.beginPath(); js.forEach((j, k) => k ? ctx.lineTo(...pt[j]) : ctx.moveTo(...pt[j])); ctx.stroke(); };
+    seg("foot", "knee", "hip", "neck");
+    ctx.strokeStyle = ph > SLAP && ph < .9 ? shu : ink; seg("neck", "elbow", "hand"); ctx.strokeStyle = ink;
+    ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(...pt.head, sc * .12, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1;
+    // impact rings
+    const ring = (p0, at, col, label) => { const age = ph - at; if (age < 0 || age > .25) return; const [x, y] = p0;
+      ctx.strokeStyle = col; ctx.globalAlpha = Math.max(0, 1 - age * 4); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(x, y, 6 + age * 220, 2 + age * 40, 0, 0, 7); ctx.stroke();
+      ctx.font = `500 10px ${font}`; if ("letterSpacing" in ctx) ctx.letterSpacing = "1.4px"; ctx.fillStyle = col; ctx.textAlign = "center"; ctx.fillText(label, x, gy + (label === "SLAP" ? 13 : 26)); if ("letterSpacing" in ctx) ctx.letterSpacing = "0px"; ctx.globalAlpha = 1; };
+    ring(P([-.3, 0]), SLAP, shu, "SLAP"); ring(P([-.62, 0]), BACK, ink3, "BACK");
+    // audio: continuous tone follows the hips, bursts at slap and back contact
+    const hipY = f.hip[1]; let vel = lastHip === null ? 0 : Math.abs(hipY - lastHip) * 60; if (vel > 3) vel = 0; lastHip = hipY;
+    const dS = ph - SLAP, dB = ph - BACK;
+    const slap = dS >= 0 && dS < .06 ? Math.exp(-dS * 70) : 0, back = dB >= 0 && dB < .08 ? .7 * Math.exp(-dB * 45) : 0;
+    hist.push({ a: Math.min(1, .05 + vel * .45 * (.6 + .4 * Math.random()) + slap + back), s: slap > back });
+    const N = Math.max(60, Math.floor(W / 3)); while (hist.length > N) hist.shift();
+    const sy = H - scopeH / 2 - 2;
+    ctx.strokeStyle = rule; ctx.beginPath(); ctx.moveTo(0, sy + .5); ctx.lineTo(W, sy + .5); ctx.stroke();
+    hist.forEach((h, i) => { const x = W - (hist.length - i) * 3, hgt = h.a * scopeH * .48; ctx.fillStyle = h.s ? shu : ink3; ctx.globalAlpha = h.s ? 1 : .65; ctx.fillRect(x, sy - hgt, 2, hgt * 2); });
+    ctx.globalAlpha = 1;
+  };
+  if (reduce) { for (let i = 0; i < 200; i++) draw(LOOP * .55 + i / 60 * .1); return; }
   new IntersectionObserver(e => run = e[0].isIntersecting).observe(c);
-  const loop = (ms) => { if (run) draw(ms / 1000); requestAnimationFrame(loop); };
+  const loop = ms => { if (run) draw(ms / 1000); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
 })();
 
