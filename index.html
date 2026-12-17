@@ -174,6 +174,13 @@
   .tokai .next{position:absolute;top:clamp(24px,3vw,36px);right:clamp(20px,2.4vw,32px);text-align:right;z-index:3}
   .tokai .next span{display:block;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--shu)}
   .tokai .next b{display:block;font-size:15px;font-weight:600;color:var(--ink);margin-top:4px}
+  /* sun: slow glow + sound-wave rings */
+  .tokai .tsun{animation:tsGlow 6s ease-in-out infinite}
+  .tokai .tsun::before,.tokai .tsun::after{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid #c43a26;opacity:0;animation:tsRing 4.8s cubic-bezier(.2,.6,.3,1) infinite}
+  .tokai .tsun::after{animation-delay:2.4s}
+  @keyframes tsRing{0%{transform:scale(1);opacity:.55}100%{transform:scale(1.55);opacity:0}}
+  @keyframes tsGlow{0%,100%{box-shadow:0 0 0 0 rgba(196,58,38,0)}50%{box-shadow:0 0 70px 6px rgba(196,58,38,.28)}}
+  @media(prefers-reduced-motion:reduce){.tokai .tsun,.tokai .tsun::before,.tokai .tsun::after{animation:none}}
   @media(max-width:860px){.tokai .tsun{width:220px;height:220px;right:-60px;top:0;margin-top:-40px;opacity:.9}.tokai .next{position:relative;top:0;right:0;text-align:left;margin-bottom:24px}}
   .tokai .tklink{display:inline-block;margin-top:22px;margin-right:22px;font-size:13.5px;font-weight:500;color:var(--ink);border-bottom:1px solid var(--shu);padding-bottom:2px}
   .tokai dl{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin-top:64px;padding-top:26px;border-top:1px solid var(--rule)}
@@ -315,7 +322,10 @@
   .path{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
   .path::before{content:"";position:absolute;left:30px;right:30px;top:21px;height:1px;background:var(--rule)}
   .path .fill{position:absolute;left:30px;top:21px;height:1px;background:var(--shu);width:0;transition:width 1.8s var(--ease) .3s}
-  .reveal.in .path .fill{width:calc(100% - 60px)}
+  .reveal.in .path .fill{width:calc((100% - 60px) * var(--f,1))}
+  .belt.soon svg{filter:none;opacity:.4}
+  .belt.soon span{color:var(--ink-3)}
+  .belt.soon em{color:var(--shu)}
   .belt{position:relative;display:flex;flex-direction:column;align-items:center;width:84px;text-align:center;opacity:0;transform:translateY(10px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
   .reveal.in .belt{opacity:1;transform:none}
   .belt svg{width:84px;height:46px;overflow:visible;filter:drop-shadow(0 3px 4px rgba(0,0,0,.12))}
@@ -422,7 +432,7 @@ const SITE = {
   // Οι 4 κάρτες με αριθμούς
   stats: [
     { value: "6", label: "Papers & invited talks: JASA EL, NIME, AES, ISAAR, Zagreb, Tokai" },
-    { value: "2026", label: "Talk at Tokai University, Japan" },
+    { value: "1st", label: "Sonification system for judo breakfall training: the Ukemi Sound Trainer" },
     { value: "4",    label: "Audio companies: Oticon, Sonic Edge, Jabra · GN Audio, Bang & Olufsen" },
     { value: "10+", label: "Years of performance experience as a DJ and radio producer" },
   ],
@@ -541,6 +551,7 @@ const SITE = {
         { name: "Yellow", rank: "5th Kyu", date: "Jun 2025", color: "#f2c52e" },
         { name: "Orange", rank: "4th Kyu", date: "Nov 2025", color: "#ee7d22" },
         { name: "Green",  rank: "3rd Kyu", date: "Jun 2026", color: "#2f9a4b" },
+        { name: "Blue",   rank: "2nd Kyu", date: "Coming soon", color: "#2350a8", soon: true },
       ] },
     { art: "Brazilian Jiu-Jitsu", jp: "柔術", by: "Checkmat International",
       belts: [
@@ -783,7 +794,7 @@ const beltSVG = (c, bar) => `<svg viewBox="0 0 84 46"><path d="M2 10h80v9H2z" fi
   <rect x="34" y="6" width="16" height="16" rx="2" fill="${c}" stroke="rgba(0,0,0,.25)" stroke-width=".8"/><path d="M34 14h16" stroke="rgba(0,0,0,.18)" stroke-width=".8"/></svg>`;
 $("dojoText").innerHTML = fill(S.dojoText || "");
 $("dojoList").innerHTML = (S.dojo || []).map(a => `<div class="art"><div class="top"><b>${a.art}<span class="jp">${a.jp || ""}</span></b><small>${fill(a.by)}</small></div>
-  <div class="path"><div class="fill"></div>${a.belts.map((b, i) => `<div class="belt ${i === a.belts.length - 1 ? "cur" : ""}" style="transition-delay:${300 + i * 350}ms">${beltSVG(b.color, b.bar)}<span>${b.name}</span><em>${[b.rank, b.date].filter(Boolean).join(" · ") || "&nbsp;"}</em></div>`).join("")}</div></div>`).join("");
+  <div class="path" style="--f:${(() => { const n = a.belts.length, k = a.belts.filter(b => !b.soon).length; return n > 1 ? (k - 1) / (n - 1) : 1; })()}"><div class="fill"></div>${a.belts.map((b, i, arr) => `<div class="belt ${b.soon ? "soon" : i === arr.filter(x => !x.soon).length - 1 ? "cur" : ""}" style="transition-delay:${300 + i * 350}ms">${beltSVG(b.color, b.bar)}<span>${b.name}</span><em>${[b.rank, b.date].filter(Boolean).join(" · ") || "&nbsp;"}</em></div>`).join("")}</div></div>`).join("");
 $("langList").innerHTML = (S.languages || []).map(l => `<div class="lv2 ${l.n === 7 ? "native" : ""}"><div class="big ${l.n === 7 ? "word" : ""}">${l.n === 7 ? "Native" : fill(l.level)}</div><b>${l.name}</b><small>${l.note || "&nbsp;"}</small>
   <div class="seg">${[1,2,3,4,5,6,7].map(i => `<i class="${i <= l.n ? "on" : ""} ${l.n === 7 ? "n7" : ""}" style="--d:${i}"></i>`).join("")}</div></div>`).join("");
 
